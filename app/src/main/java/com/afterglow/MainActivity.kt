@@ -47,6 +47,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
+import org.json.JSONException
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -409,11 +410,23 @@ private fun searchBooks(
         connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
         val status = connection.responseCode
         val stream = if (status in 200..299) connection.inputStream else connection.errorStream
-        val text = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
-        val payload = JSONObject(text.ifBlank { "{}" })
+        val text = stream?.bufferedReader()?.use { it.readText() }.orEmpty().trim()
+        val payload = if (text.isNotEmpty()) {
+            try {
+                JSONObject(text)
+            } catch (_: JSONException) {
+                null
+            }
+        } else {
+            null
+        }
         if (status !in 200..299) {
-            val detail = payload.optString("detail", "Search failed (HTTP $status).")
+            val detail = payload?.optString("detail")?.takeIf { it.isNotBlank() }
+                ?: if (text.isNotBlank()) "Search failed (HTTP $status): ${text.take(200)}" else "Search failed (HTTP $status)."
             throw IllegalStateException(detail)
+        }
+        if (payload == null) {
+            throw IllegalStateException("Unexpected non-JSON response from server (HTTP $status).")
         }
         val recommendationArray = payload.optJSONArray("recommendations") ?: JSONArray()
         val results = (0 until recommendationArray.length()).mapNotNull { index ->

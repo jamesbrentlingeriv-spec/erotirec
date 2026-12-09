@@ -92,6 +92,73 @@ class SearchTests(unittest.TestCase):
                 _rank_with_openrouter(SearchRequest(keywords="romance"), [])
         self.assertEqual(error.exception.status_code, 503)
 
+    def test_open_library_handles_null_fields(self):
+        payload = {
+            "docs": [{
+                "key": None,
+                "title": None,
+                "author_name": None,
+                "first_publish_year": None,
+                "edition_key": None,
+            }]
+        }
+        with patch("app.main._http_json", return_value=payload):
+            results = _search_open_library("romance")
+
+        self.assertEqual(len(results), 1)
+        self.assertEqual(results[0]["title"], "Untitled")
+        self.assertEqual(results[0]["authors"], [])
+        self.assertEqual(results[0]["published_year"], "")
+        self.assertEqual(results[0]["catalog_url"], "")
+        self.assertEqual(results[0]["cover_url"], "")
+
+    def test_openrouter_handles_fenced_json_and_non_dict_items(self):
+        candidate = {
+            "title": "A Real Book",
+            "authors": ["A. Author"],
+            "description": "",
+            "published_year": "",
+            "source": "Open Library",
+            "catalog_url": "https://books.example/item",
+            "pdf_url": None,
+            "ocean_pdf_url": None,
+            "auralibry_audiobook_url": None,
+            "cover_url": "",
+        }
+        response = {
+            "choices": [{
+                "message": {
+                    "content": (
+                        '```json\n'
+                        '{"recommendations":["bad-entry",{"candidate_index":0,"reason":"Good match"}]}\n'
+                        '```'
+                    )
+                }
+            }]
+        }
+        with patch.dict("os.environ", {"OPENROUTER_API_KEY": "test-key"}), patch(
+            "app.main._http_json", return_value=response
+        ):
+            results = _rank_with_openrouter(SearchRequest(keywords="slow burn"), [candidate])
+
+        self.assertEqual(len(results), 1)
+        self.assertEqual(results[0]["title"], "A Real Book")
+
+    def test_openrouter_non_list_recommendations_raises_502(self):
+        response = {
+            "choices": [{
+                "message": {
+                    "content": '{"recommendations":{"candidate_index":0}}'
+                }
+            }]
+        }
+        with patch.dict("os.environ", {"OPENROUTER_API_KEY": "test-key"}), patch(
+            "app.main._http_json", return_value=response
+        ):
+            with self.assertRaises(HTTPException) as error:
+                _rank_with_openrouter(SearchRequest(keywords="slow burn"), [])
+        self.assertEqual(error.exception.status_code, 502)
+
 
 if __name__ == "__main__":
     unittest.main()
