@@ -1,0 +1,8 @@
+com.afterglow.app-pngs-0 /home/james/Documents/erotirec/app/build/generated/res/pngs/debug
+com.afterglow.app-updated_navigation_xml-1 /home/james/Documents/erotirec/app/build/generated/updated_navigation_xml/debug
+com.afterglow.app-packageDebugResources-2 /home/james/Documents/erotirec/app/build/intermediates/incremental/debug/packageDebugResources/merged.dir
+com.afterglow.app-packageDebugResources-3 /home/james/Documents/erotirec/app/build/intermediates/incremental/debug/packageDebugResources/stripped.dir
+com.afterglow.app-debug-4 /home/james/Documents/erotirec/app/build/intermediates/merged_res/debug/mergeDebugResources
+com.afterglow.app-debug-5 /home/james/Documents/erotirec/app/src/debug/res
+com.afterglow.app-main-6 /home/james/Documents/erotirec/app/src/main/res
+gradleHome-0 /home/james/.gradle
