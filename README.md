@@ -25,6 +25,8 @@ The Blueprint uses Render's free instance, which may spin down after inactivity;
 the first request after that can take longer. Upgrade the service if you need it
 to stay continuously available. Set usage limits for your OpenRouter key: the
 recommendation endpoint is public, and requests can incur model usage.
+The configured model is currently `google/gemma-4-31b-it:free`; free model
+availability and request limits are controlled by OpenRouter and may change.
 
 ## Build an APK for your deployed API
 

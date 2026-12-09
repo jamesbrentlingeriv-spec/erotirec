@@ -144,7 +144,7 @@ def _rank_with_openrouter(request: SearchRequest, candidates: list[dict]) -> lis
             status_code=503,
             detail="The recommendation service is not configured (missing OPENROUTER_API_KEY).",
         )
-    model = os.getenv("OPENROUTER_MODEL", "openai/gpt-4o-mini")
+    model = os.getenv("OPENROUTER_MODEL", "google/gemma-4-31b-it:free")
     try:
         response = _http_json(
             "https://openrouter.ai/api/v1/chat/completions",
