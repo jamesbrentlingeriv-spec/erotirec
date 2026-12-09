@@ -3,13 +3,12 @@
 Afterglow is an adults-only Android book discovery app for erotic romance and
 other erotica. Readers can describe a story, choose multiple genre and trope
 chips, add custom tags, and optionally search by author. A small API service
-searches Google Books and Open Library, then asks OpenRouter to rank those real
-catalog results against the reader's preferences.
+searches Open Library, then asks OpenRouter to rank those catalog results
+against the reader's preferences.
 
 Each result links to its catalog record and searches on Amazon, Barnes & Noble,
 Bookshop.org, Google Play Books, Kobo, Apple Books, ThriftBooks, and AbeBooks.
-A PDF download link appears only when Google Books confirms that a PDF is
-available. The app does not link to unauthorized copies.
+The app does not link to unauthorized copies.
 
 ## Deploy the API to Render
 

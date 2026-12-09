@@ -46,34 +46,6 @@ def _http_json(url: str, *, method: str = "GET", body: dict | None = None,
         raise RuntimeError(f"Request to {url.split('/')[2]} failed: {exc}") from exc
 
 
-def _search_google_books(query: str) -> list[dict]:
-    url = "https://www.googleapis.com/books/v1/volumes?" + urlencode({
-        "q": query,
-        "maxResults": MAX_RESULTS_PER_SOURCE,
-        "printType": "books",
-    })
-    data = _http_json(url)
-    books = []
-    for item in data.get("items", []):
-        info = item.get("volumeInfo", {})
-        access = item.get("accessInfo", {})
-        pdf_info = access.get("pdf", {})
-        pdf_url = pdf_info.get("downloadLink") if pdf_info.get("isAvailable") else None
-        books.append({
-            "title": info.get("title", "Untitled"),
-            "authors": info.get("authors", []),
-            "description": info.get("description", ""),
-            "published_year": (info.get("publishedDate") or "")[:4],
-            "source": "Google Books",
-            "catalog_url": info.get("infoLink") or item.get("selfLink", ""),
-            "pdf_url": pdf_url,
-            "ocean_pdf_url": None,
-            "auralibry_audiobook_url": None,
-            "cover_url": info.get("imageLinks", {}).get("thumbnail", ""),
-        })
-    return books
-
-
 def _search_open_library(query: str) -> list[dict]:
     url = "https://openlibrary.org/search.json?" + urlencode({
         "q": query,
@@ -224,12 +196,11 @@ async def recommend(request: SearchRequest) -> dict:
         )
 
     loop = asyncio.get_running_loop()
-    google_task = loop.run_in_executor(executor, _search_google_books, query)
     library_task = loop.run_in_executor(executor, _search_open_library, query)
-    sources = await asyncio.gather(google_task, library_task, return_exceptions=True)
+    sources = await asyncio.gather(library_task, return_exceptions=True)
     candidates = []
     source_errors = []
-    for source_name, result in zip(("Google Books", "Open Library"), sources):
+    for source_name, result in zip(("Open Library",), sources):
         if isinstance(result, Exception):
             source_errors.append(f"{source_name}: {result}")
         else:
@@ -251,6 +222,6 @@ async def recommend(request: SearchRequest) -> dict:
     )
     return {
         "recommendations": recommendations,
-        "sources_searched": ["Google Books", "Open Library"],
+        "sources_searched": ["Open Library"],
         "source_warnings": source_errors,
     }

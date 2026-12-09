@@ -7,39 +7,30 @@ from app.main import (
     SearchRequest,
     _marketplace_links,
     _rank_with_openrouter,
-    _search_google_books,
+    _search_open_library,
 )
 
 
 class SearchTests(unittest.TestCase):
-    def test_google_books_only_exposes_provider_confirmed_pdf_downloads(self):
+    def test_open_library_returns_catalog_records(self):
         payload = {
-            "items": [
-                {
-                    "volumeInfo": {"title": "Public Edition", "authors": ["A. Author"]},
-                    "accessInfo": {
-                        "pdf": {
-                            "isAvailable": True,
-                            "downloadLink": "https://books.example/public.pdf",
-                        }
-                    },
-                },
-                {
-                    "volumeInfo": {"title": "Preview Only"},
-                    "accessInfo": {
-                        "pdf": {
-                            "isAvailable": False,
-                            "downloadLink": "https://books.example/restricted.pdf",
-                        }
-                    },
-                },
-            ]
+            "docs": [{
+                "key": "/works/OL123W",
+                "title": "Public Edition",
+                "author_name": ["A. Author"],
+                "first_publish_year": 2023,
+                "edition_key": ["OL456M"],
+            }]
         }
         with patch("app.main._http_json", return_value=payload):
-            results = _search_google_books("romance")
+            results = _search_open_library("romance")
 
-        self.assertEqual(results[0]["pdf_url"], "https://books.example/public.pdf")
-        self.assertIsNone(results[1]["pdf_url"])
+        self.assertEqual(results[0]["source"], "Open Library")
+        self.assertEqual(results[0]["title"], "Public Edition")
+        self.assertEqual(results[0]["authors"], ["A. Author"])
+        self.assertEqual(results[0]["published_year"], "2023")
+        self.assertEqual(results[0]["catalog_url"], "https://openlibrary.org/works/OL123W")
+        self.assertIsNone(results[0]["pdf_url"])
 
     def test_marketplace_links_search_for_title_and_author(self):
         links = _marketplace_links("Moonlit Hearts", ["A. Author"])
@@ -59,7 +50,7 @@ class SearchTests(unittest.TestCase):
             "authors": ["A. Author"],
             "description": "",
             "published_year": "",
-            "source": "Google Books",
+            "source": "Open Library",
             "catalog_url": "https://books.example/item",
             "pdf_url": None,
             "ocean_pdf_url": "https://books.example/ocean.pdf",
