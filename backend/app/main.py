@@ -54,21 +54,24 @@ def _search_open_library(query: str) -> list[dict]:
     })
     data = _http_json(url)
     books = []
-    for item in data.get("docs", []):
-        key = item.get("key", "")
+    for item in data.get("docs") or []:
+        if not isinstance(item, dict):
+            continue
+        key = item.get("key") or ""
+        edition_keys = item.get("edition_key") or []
         books.append({
-            "title": item.get("title", "Untitled"),
-            "authors": item.get("author_name", []),
+            "title": str(item.get("title") or "Untitled"),
+            "authors": [str(author) for author in (item.get("author_name") or []) if author],
             "description": "",
-            "published_year": str(item.get("first_publish_year", "")),
+            "published_year": str(item.get("first_publish_year") or ""),
             "source": "Open Library",
             "catalog_url": f"https://openlibrary.org{key}" if key else "",
             "pdf_url": None,
             "ocean_pdf_url": None,
             "auralibry_audiobook_url": None,
             "cover_url": (
-                f"https://covers.openlibrary.org/b/olid/{item['edition_key'][0]}-M.jpg"
-                if item.get("edition_key") else ""
+                f"https://covers.openlibrary.org/b/olid/{edition_keys[0]}-M.jpg"
+                if edition_keys else ""
             ),
         })
     return books
@@ -136,11 +139,18 @@ def _rank_with_openrouter(request: SearchRequest, candidates: list[dict]) -> lis
             },
         )
         content = response["choices"][0]["message"]["content"]
-        ranked = json.loads(content)
+        if not isinstance(content, str):
+            raise TypeError("Model response content is not a string.")
+        cleaned = content.strip()
+        if cleaned.startswith("```"):
+            cleaned = cleaned.removeprefix("```json").removeprefix("```").removesuffix("```").strip()
+        ranked = json.loads(cleaned)
+        if not isinstance(ranked, dict):
+            raise TypeError("Model response JSON is not an object.")
         recommendations = ranked["recommendations"]
         if not isinstance(recommendations, list):
-            raise TypeError("'recommendations' must be a JSON array")
-    except (RuntimeError, KeyError, IndexError, TypeError, json.JSONDecodeError) as exc:
+            raise TypeError("Model recommendations field is not a list.")
+    except (RuntimeError, KeyError, IndexError, TypeError, AttributeError, json.JSONDecodeError) as exc:
         raise HTTPException(
             status_code=502,
             detail=f"OpenRouter could not return valid recommendations: {exc}",
@@ -218,7 +228,10 @@ async def recommend(request: SearchRequest) -> dict:
     # Keep prompt size bounded and remove duplicate title/author entries.
     unique = {}
     for book in candidates:
-        key = (book["title"].casefold(), tuple(a.casefold() for a in book["authors"]))
+        key = (
+            str(book.get("title") or "").casefold(),
+            tuple(str(a).casefold() for a in (book.get("authors") or [])),
+        )
         unique.setdefault(key, book)
     candidates = list(unique.values())[:30]
     recommendations = await loop.run_in_executor(

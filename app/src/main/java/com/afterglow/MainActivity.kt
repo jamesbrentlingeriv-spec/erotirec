@@ -410,21 +410,27 @@ private fun searchBooks(
         connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
         val status = connection.responseCode
         val stream = if (status in 200..299) connection.inputStream else connection.errorStream
-        val text = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
-        val payload = try {
-            JSONObject(text)
-        } catch (_: JSONException) {
+        val text = stream?.bufferedReader()?.use { it.readText() }.orEmpty().trim()
+        val payload = if (text.isNotEmpty()) {
+            try {
+                JSONObject(text)
+            } catch (_: JSONException) {
+                null
+            }
+        } else {
             null
         }
         if (status !in 200..299) {
-            val detail = payload?.optString("detail")
-                ?.takeIf { it.isNotBlank() && it != "null" }
-                ?: text.takeIf { it.isNotBlank() }?.take(300)
-                ?: "No error details were returned."
+            val detail = payload?.optString("detail")?.takeIf { it.isNotBlank() }
+                ?: if (text.isNotBlank()) {
+                    "Search failed (HTTP $status): ${text.take(300)}"
+                } else {
+                    "No error details were returned."
+                }
             throw IllegalStateException(detail)
         }
         val resultPayload = payload
-            ?: throw IllegalStateException("The backend returned an invalid response (HTTP $status).")
+            ?: throw IllegalStateException("Unexpected non-JSON response from server (HTTP $status).")
         val recommendationArray = resultPayload.optJSONArray("recommendations") ?: JSONArray()
         val results = (0 until recommendationArray.length()).mapNotNull { index ->
             recommendationArray.optJSONObject(index)?.toBook()
