@@ -92,6 +92,43 @@ class SearchTests(unittest.TestCase):
                 _rank_with_openrouter(SearchRequest(keywords="romance"), [])
         self.assertEqual(error.exception.status_code, 503)
 
+    def test_openrouter_non_array_recommendations_is_reported(self):
+        response = {
+            "choices": [{
+                "message": {
+                    "content": '{"recommendations":"internal"}',
+                }
+            }]
+        }
+        with patch.dict("os.environ", {"OPENROUTER_API_KEY": "test-key"}), patch(
+            "app.main._http_json", return_value=response
+        ):
+            with self.assertRaises(HTTPException) as error:
+                _rank_with_openrouter(SearchRequest(keywords="romance"), [])
+
+        self.assertEqual(error.exception.status_code, 502)
+        self.assertIn("'recommendations' must be a JSON array", error.exception.detail)
+
+    def test_openrouter_non_object_recommendations_are_ignored(self):
+        response = {
+            "choices": [{
+                "message": {
+                    "content": '{"recommendations":["internal"]}',
+                }
+            }]
+        }
+        with patch.dict("os.environ", {"OPENROUTER_API_KEY": "test-key"}), patch(
+            "app.main._http_json", return_value=response
+        ):
+            with self.assertRaises(HTTPException) as error:
+                _rank_with_openrouter(SearchRequest(keywords="romance"), [])
+
+        self.assertEqual(error.exception.status_code, 502)
+        self.assertEqual(
+            error.exception.detail,
+            "OpenRouter returned no valid recommendations for the catalog results.",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

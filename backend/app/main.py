@@ -138,6 +138,8 @@ def _rank_with_openrouter(request: SearchRequest, candidates: list[dict]) -> lis
         content = response["choices"][0]["message"]["content"]
         ranked = json.loads(content)
         recommendations = ranked["recommendations"]
+        if not isinstance(recommendations, list):
+            raise TypeError("'recommendations' must be a JSON array")
     except (RuntimeError, KeyError, IndexError, TypeError, json.JSONDecodeError) as exc:
         raise HTTPException(
             status_code=502,
@@ -147,6 +149,8 @@ def _rank_with_openrouter(request: SearchRequest, candidates: list[dict]) -> lis
     results = []
     seen = set()
     for recommendation in recommendations:
+        if not isinstance(recommendation, dict):
+            continue
         index = recommendation.get("candidate_index")
         reason = recommendation.get("reason")
         if (
